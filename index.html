@@ -1,0 +1,192 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gerador de Propostas - Cidadania Italiana</title>
+    <!-- Favicon Personalizado -->
+    <link rel="icon" type="image/png" href="./faviicon.png" />
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              bordeaux: {
+                50: '#fdf2f2',
+                100: '#fde8e8',
+                200: '#fbd5d5',
+                300: '#f8b4b4',
+                400: '#f98080',
+                500: '#f05252',
+                600: '#e02424',
+                700: '#c81e1e', // Standard Red
+                800: '#9b1c1c', // Dark Red / Vinho
+                900: '#771d1d', // Deep Bordô
+                950: '#3f0708', // Blackened Red
+              },
+              stone: {
+                50: '#fafaf9',
+                100: '#f5f5f4',
+                800: '#292524',
+                900: '#1c1917',
+              }
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              serif: ['Playfair Display', 'serif'],
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      body {
+        background-color: #fafaf9;
+        color: #1c1917;
+        margin: 0;
+      }
+      .initial-loader {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        background: #fdf2f2;
+        font-family: 'Inter', sans-serif;
+        text-align: center;
+        padding: 20px;
+      }
+      .spinner {
+        width: 50px;
+        height: 50px;
+        border: 4px solid #fbd5d5;
+        border-top: 4px solid #9b1c1c;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 20px;
+      }
+      .error-box {
+        background: #fee2e2;
+        border: 2px solid #ef4444;
+        color: #7f1d1d;
+        padding: 25px;
+        border-radius: 12px;
+        max-width: 600px;
+        display: none; /* Hidden by default */
+        text-align: left;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      }
+      .code-block {
+        background: #1f2937;
+        color: #e5e7eb;
+        padding: 10px;
+        border-radius: 6px;
+        font-family: monospace;
+        margin: 10px 0;
+        display: block;
+      }
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+    </style>
+  
+  <!-- Polyfill -->
+  <script>
+    window.process = window.process || { env: {} };
+  </script>
+  
+  <!-- Script de Diagnóstico de Falha Crítica -->
+  <script>
+    window.addEventListener('load', function() {
+      // Verifica se estamos rodando em localhost ou produção
+      var isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      
+      setTimeout(function() {
+        var loaderContent = document.getElementById('loader-content');
+        var errorBox = document.getElementById('error-message');
+        
+        if (loaderContent && document.body.contains(loaderContent)) {
+          loaderContent.style.display = 'none';
+          if (errorBox) {
+            errorBox.style.display = 'block';
+            
+            var scripts = document.getElementsByTagName('script');
+            var foundMainScript = false;
+            for(var i=0; i<scripts.length; i++) {
+              if(scripts[i].src && scripts[i].src.includes('assets/index')) {
+                foundMainScript = true;
+              }
+            }
+            if (!foundMainScript && !isLocalhost) {
+               document.getElementById('specific-reason').innerHTML = 
+               "ERRO DE ARQUIVO: Você enviou o arquivo index.html da pasta raiz, não da pasta 'dist'.";
+            }
+          }
+        }
+      }, 4000); // Aumentado para 4s para dar tempo aos CDNs
+    });
+  </script>
+
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react/jsx-runtime": "https://esm.sh/react@18.2.0/jsx-runtime",
+    "react-dom": "https://esm.sh/react-dom@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+    "recharts": "https://esm.sh/recharts@2.12.7?external=react,react-dom",
+    "react-router-dom": "https://esm.sh/react-router-dom@6.23.1?external=react,react-dom",
+    "lucide-react": "https://esm.sh/lucide-react@0.378.0?external=react",
+    "@google/genai": "https://esm.sh/@google/genai@^1.33.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "path": "https://esm.sh/path@^0.12.7",
+    "vite": "https://esm.sh/vite@^7.3.1",
+    "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2",
+    "url": "https://esm.sh/url@^0.11.4"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root">
+      <div class="initial-loader">
+        
+        <!-- Conteúdo Normal de Loading -->
+        <div id="loader-content">
+          <div class="spinner"></div>
+          <h2 style="color: #9b1c1c; font-size: 1.2rem; font-weight: 600;">Carregando Sistema...</h2>
+          <p class="mt-2 text-stone-500 text-sm">Conectando aos serviços...</p>
+        </div>
+
+        <!-- Conteúdo de Erro -->
+        <div id="error-message" class="error-box">
+          <h3 style="font-weight: bold; font-size: 1.5rem; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+            <span>🚫</span> Sistema Parado
+          </h3>
+          <p id="specific-reason" style="margin-bottom: 15px; font-weight: 600;">
+            O navegador não conseguiu carregar os módulos.
+          </p>
+          <div style="background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #fecaca;">
+            <p style="font-weight: bold; margin-bottom: 10px;">Possíveis Causas:</p>
+            <ul style="margin-left: 20px; list-style-type: disc; space-y: 5px;">
+              <li>Bloqueador de anúncios impedindo o carregamento do "esm.sh".</li>
+              <li>Falha na conexão de internet.</li>
+              <li>Arquivo 'index.html' errado (use sempre o da pasta 'dist').</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    
+    <!-- Em produção, o Vite substitui isso pelo script compilado -->
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>
