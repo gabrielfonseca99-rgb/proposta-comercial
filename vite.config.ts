@@ -29,29 +29,7 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       assetsDir: 'assets',
       chunkSizeWarningLimit: 1500,
-      emptyOutDir: true,
-      rollupOptions: {
-        // CORREÇÃO CRÍTICA: Externalizamos react/jsx-runtime
-        // Isso impede que o Vite embute o helper JSX, forçando o uso da versão do CDN.
-        external: [
-          'react',
-          'react-dom',
-          'react-dom/client',
-          'react/jsx-runtime', 
-          'react-router-dom',
-          'recharts',
-          'lucide-react',
-          '@google/genai'
-        ],
-        output: {
-          globals: {
-            react: 'React',
-            'react-dom': 'ReactDOM',
-            'recharts': 'Recharts',
-            'react-router-dom': 'ReactRouterDOM'
-          }
-        }
-      }
+      emptyOutDir: true
     }
   };
 });

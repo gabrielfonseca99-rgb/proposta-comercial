@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
     <script>
       tailwind.config = {
+        darkMode: 'class',
         theme: {
           extend: {
             colors: {
@@ -99,59 +100,6 @@
   <script>
     window.process = window.process || { env: {} };
   </script>
-  
-  <!-- Script de Diagnóstico de Falha Crítica -->
-  <script>
-    window.addEventListener('load', function() {
-      // Verifica se estamos rodando em localhost ou produção
-      var isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-      
-      setTimeout(function() {
-        var loaderContent = document.getElementById('loader-content');
-        var errorBox = document.getElementById('error-message');
-        
-        if (loaderContent && document.body.contains(loaderContent)) {
-          loaderContent.style.display = 'none';
-          if (errorBox) {
-            errorBox.style.display = 'block';
-            
-            var scripts = document.getElementsByTagName('script');
-            var foundMainScript = false;
-            for(var i=0; i<scripts.length; i++) {
-              if(scripts[i].src && scripts[i].src.includes('assets/index')) {
-                foundMainScript = true;
-              }
-            }
-            if (!foundMainScript && !isLocalhost) {
-               document.getElementById('specific-reason').innerHTML = 
-               "ERRO DE ARQUIVO: Você enviou o arquivo index.html da pasta raiz, não da pasta 'dist'.";
-            }
-          }
-        }
-      }, 4000); // Aumentado para 4s para dar tempo aos CDNs
-    });
-  </script>
-
-<script type="importmap">
-{
-  "imports": {
-    "react": "https://esm.sh/react@18.2.0",
-    "react/jsx-runtime": "https://esm.sh/react@18.2.0/jsx-runtime",
-    "react-dom": "https://esm.sh/react-dom@18.2.0",
-    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
-    "recharts": "https://esm.sh/recharts@2.12.7?external=react,react-dom",
-    "react-router-dom": "https://esm.sh/react-router-dom@6.23.1?external=react,react-dom",
-    "lucide-react": "https://esm.sh/lucide-react@0.378.0?external=react",
-    "@google/genai": "https://esm.sh/@google/genai@^1.33.0",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "react/": "https://esm.sh/react@^19.2.3/",
-    "path": "https://esm.sh/path@^0.12.7",
-    "vite": "https://esm.sh/vite@^7.3.1",
-    "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2",
-    "url": "https://esm.sh/url@^0.11.4"
-  }
-}
-</script>
 <link rel="stylesheet" href="/index.css">
 </head>
   <body>

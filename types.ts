@@ -39,8 +39,10 @@ export interface PaymentOption {
 
 export interface ProposalInput {
   clientName: string;
+  clientState?: string;
   proposalDate: string;
   consultantName?: string; 
+  companyContext?: string;
   
   // Modo de Cálculo
   calculationMode: 'auto' | 'manual';
@@ -83,7 +85,18 @@ export interface ProposalTotals {
 export enum UserRole {
   DEVELOPER = 'DEVELOPER',
   ADMIN = 'ADMIN',
+  DIRETOR = 'DIRETOR',
   CONSULTANT = 'CONSULTANT'
+}
+
+export type CompanyContext = 'italia' | 'portugal';
+
+export interface CustomSlide {
+  id: string;
+  order: number;
+  bgImageUrl?: string;
+  company: CompanyContext;
+  type: 'custom' | 'fixed_capa' | 'fixed_resumo';
 }
 
 export interface User {
@@ -91,6 +104,8 @@ export interface User {
   email: string;
   role: UserRole;
   name: string;
+  avatarUrl?: string;
+  companies?: CompanyContext[];
 }
 
 export interface SavedProposal {

@@ -60,9 +60,32 @@ export const getProposals = async () => {
   }
 };
 
-// 3. Função para DELETAR (Deixaremos o esqueleto pronto para quando você criar o deletar_proposta.php)
-export const deleteProposal = async (id: number) => {
-  // Mais para frente você pode criar esse arquivo PHP se precisar deletar!
-  console.log("Função de deletar em construção para o ID:", id);
-  return { error: null };
+// 3. Função para DELETAR a proposta
+export const deleteProposal = async (id: number | string) => {
+  try {
+    const response = await fetch(`${API_URL}/deletar_proposta.php`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ id }),
+    });
+
+    const text = await response.text();
+    let data;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch (e) {
+      console.error("Resposta não-JSON em deletar_proposta:", text);
+      return { error: "Resposta não-JSON do servidor" };
+    }
+
+    if (data.erro) {
+      return { error: data.erro };
+    }
+
+    return { error: null };
+  } catch (error: any) {
+    return { error: "Erro de conexão: " + error.message };
+  }
 };

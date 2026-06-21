@@ -5,7 +5,7 @@ import { ProposalInput, ProposalTotals, PricingConfig, User } from '../types';
 import PreviewCard from '../components/PreviewCard';
 import ProposalPreview from '../components/ProposalPreview';
 import { formatCurrency } from '../utils/format';
-import { Users, FileText, Stamp, Globe, Truck, DollarSign, Link as LinkIcon, Calendar, CreditCard, CheckCircle, FileCheck, Loader2, Wifi, WifiOff, Calculator, Edit3 } from 'lucide-react';
+import { Users, FileText, Stamp, Globe, Truck, DollarSign, Link as LinkIcon, Calendar, CreditCard, CheckCircle, FileCheck, Loader2, Wifi, WifiOff, Calculator, Edit3, ArrowRight, ArrowLeft, Eye, X } from 'lucide-react';
 import { DEFAULT_CONFIG } from '../constants';
 import { saveProposal } from '../services/proposalService';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -16,6 +16,7 @@ interface ConsultantDashboardProps {
 
 const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
   // Estado para a config, iniciando vazia ou padrão
+  const [multiConfig, setMultiConfig] = useState<Record<string, PricingConfig> | null>(null);
   const [config, setConfig] = useState<PricingConfig>(DEFAULT_CONFIG);
   const [loadingConfig, setLoadingConfig] = useState(true); // Controle de carregamento inicial
   const [configSource, setConfigSource] = useState<'db' | 'local'>('local'); // Rastreia origem dos dados
@@ -24,9 +25,38 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
   const navigate = useNavigate();
   
   // State for Navigation: Form vs Preview
+  const [step, setStep] = useState<1 | 2>(2);
+  const [selectedCompany, setSelectedCompany] = useState<string>('cidadania_italiana');
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const companyParam = params.get('company');
+    if (companyParam) {
+      const companyMap: Record<string, string> = {
+        'italia': 'cidadania_italiana',
+        'portugal': 'cidadania_portuguesa'
+      };
+      if (companyMap[companyParam]) {
+        setSelectedCompany(companyMap[companyParam]);
+        return;
+      }
+    }
+    // Default to first company of user if none defined
+    if (user?.companies && user.companies.length > 0) {
+       setSelectedCompany(user.companies[0] === 'italia' ? 'cidadania_italiana' : 'cidadania_portuguesa');
+    }
+  }, [location.search, user]);
+
   const [showPreview, setShowPreview] = useState(false);
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [autoPrint, setAutoPrint] = useState(false); 
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const companies = [
+    { id: 'cidadania_italiana', name: 'Cidadania Italiana', icon: '🇮🇹' },
+    { id: 'cidadania_portuguesa', name: 'Cidadania Portuguesa', icon: '🇵🇹' }
+  ];
 
   // Função para obter a data atual no fuso de Brasília (UTC-3)
   const getBrasiliaDate = () => {
@@ -39,6 +69,7 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
   // Form Data State
   const [input, setInput] = useState<ProposalInput>({
     clientName: '',
+    clientState: '',
     proposalDate: getBrasiliaDate(),
     consultantName: user?.name || '', 
     numberOfApplicants: 1,
@@ -81,11 +112,8 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
         setLoadingConfig(true);
         try {
           const globalConfig = await configService.fetchConfig();
-          // Verifica se carregou valores diferentes do padrão (indica sucesso do DB)
-          if (JSON.stringify(globalConfig) !== JSON.stringify(DEFAULT_CONFIG)) {
-             setConfigSource('db');
-          }
-          setConfig(globalConfig);
+          setMultiConfig(globalConfig);
+          setConfigSource('db');
         } catch (e) {
           console.error("Falha ao carregar config, usando padrão", e);
           setConfig(DEFAULT_CONFIG);
@@ -96,6 +124,18 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
     };
     initConfig();
   }, []);
+
+  useEffect(() => {
+    if (multiConfig) {
+       // map cidadania_italiana to italia, etc
+       const contextMap: Record<string, string> = {
+         'cidadania_italiana': 'italia',
+         'cidadania_portuguesa': 'portugal'
+       };
+       const ctx = contextMap[selectedCompany] || 'italia';
+       setConfig(multiConfig[ctx] || DEFAULT_CONFIG);
+    }
+  }, [selectedCompany, multiConfig]);
 
   useEffect(() => {
     if (user?.name && !input.consultantName) {
@@ -126,15 +166,26 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
           localStorage.removeItem('temp_load_proposal');
           
           if (params.get('autoprint') === 'true') {
+            setSelectedCompany('cidadania_italiana'); // DEFAULT to bypass select
             setShowPreview(true);
             setAutoPrint(true);
+          } else {
+            setStep(2);
+            setSelectedCompany('cidadania_italiana');
           }
           
           navigate('/consultant', { replace: true });
         } catch (e) {
           console.error("Erro ao carregar proposta", e);
         }
+      } else if (params.get('autoprint') === 'true') {
+        // No saved data but wants to print
+        setShowPreview(true);
+        setAutoPrint(true);
       }
+    } else if (params.get('autoprint') === 'true') {
+      setShowPreview(true);
+      setAutoPrint(true);
     }
   }, [location, navigate, user]);
 
@@ -263,16 +314,35 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
     }));
   };
 
-  const handleGenerate = async () => {
-    if (!input.clientName) {
-      alert("Por favor, preencha o nome do cliente.");
+  const proceedToForm = () => {
+    if (!selectedCompany) {
+      setValidationError("Por favor, selecione uma empresa.");
+      setTimeout(() => setValidationError(null), 3000);
       return;
     }
+    setStep(2);
+  };
+
+  const handleGenerate = async () => {
+    if (!input.clientName) {
+      setValidationError("Por favor, preencha o nome do cliente.");
+      setTimeout(() => setValidationError(null), 3000);
+      return;
+    }
+
+    const contextMap: Record<string, string> = {
+         'cidadania_italiana': 'italia',
+         'cidadania_portuguesa': 'portugal'
+    };
+    const ctx = contextMap[selectedCompany] || 'italia';
+    
+    // Anexamos a companyContext aqui implicitamente
+    const inputWithCompany = { ...input, companyContext: ctx };
 
     if (user) {
       setIsGenerating(true);
       const proposalData = {
-        input_data: input,
+        input_data: inputWithCompany,
         totals_data: totals,
         consultant_email: user.email,
         consultant_name: user.name,
@@ -295,10 +365,9 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
   // Loader de Bloqueio enquanto busca config
   if (loadingConfig) {
       return (
-          <div className="min-h-screen flex flex-col items-center justify-center bg-stone-50">
-              <Loader2 className="w-12 h-12 animate-spin text-bordeaux-800 mb-4" />
-              <h2 className="text-xl font-serif text-bordeaux-900">Sincronizando Preços...</h2>
-              <p className="text-stone-500">Buscando tabela atualizada do sistema.</p>
+          <div className="min-h-screen flex flex-col items-center justify-center p-20 dark:text-white dark:bg-stone-900 bg-stone-50">
+              <Loader2 className="w-12 h-12 animate-spin text-bordeaux-800 dark:text-bordeaux-400 mb-4" />
+              <h2 className="text-xl font-serif text-bordeaux-900 dark:text-bordeaux-400">Sincronizando Preços...</h2>
           </div>
       );
   }
@@ -329,324 +398,408 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
     icon: React.ReactNode
   ) => (
     <div className="flex flex-col">
-      <label className="block text-sm font-medium text-stone-700 mb-1 truncate" title={label}>{label}</label>
+      <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1 truncate" title={label}>{label}</label>
       <div className="relative">
         <input 
           type="number" 
           min="0"
           value={input[field] as number}
           onChange={(e) => handleInputChange(field, parseInt(e.target.value) || 0)}
-          className="w-full pl-9 rounded-lg border-stone-300 bg-stone-50 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2 border text-stone-900"
+          className="w-full pl-9 rounded-xl border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 border text-stone-900 dark:text-white transition-colors"
         />
-        <div className="absolute left-2.5 top-2.5 text-stone-400">
+        <div className="absolute left-3 top-3 text-stone-400 dark:text-stone-500">
            {icon}
         </div>
       </div>
-      <p className="text-xs text-stone-500 mt-1 text-right">
+      <p className="text-xs text-stone-500 mt-1 text-right font-medium">
         {price === 0 ? 'Sem custo' : formatCurrency(price)}
       </p>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-stone-50 pb-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-900 pb-20 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         
-        <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-serif text-bordeaux-900 font-bold">Nova Proposta</h1>
-            <div className="flex items-center gap-4 mt-1">
-               <p className="text-stone-500 text-sm">Logado como: <strong className="text-bordeaux-800">{user?.name}</strong></p>
-               
-               {/* INDICADOR DE STATUS DA TABELA */}
-               {configSource === 'db' ? (
-                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-bold border border-green-200" title="Preços carregados do Banco de Dados">
-                   <Wifi className="w-3 h-3" /> Tabela Sincronizada
-                 </span>
-               ) : (
-                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-xs font-bold border border-stone-300" title="Usando tabela padrão (offline)">
-                   <WifiOff className="w-3 h-3" /> Modo Offline
-                 </span>
-               )}
-            </div>
-          </div>
-
-          {/* TOGGLE MODO DE CÁLCULO */}
-          <div className="bg-white p-1 rounded-xl shadow-sm border border-stone-200 flex items-center">
-             <button
-                onClick={() => handleInputChange('calculationMode', 'auto')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${input.calculationMode === 'auto' ? 'bg-bordeaux-100 text-bordeaux-900 shadow-sm' : 'text-stone-500 hover:bg-stone-50'}`}
-             >
-                <Calculator className="w-4 h-4" /> Automático
-             </button>
-             <button
-                onClick={() => handleInputChange('calculationMode', 'manual')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${input.calculationMode === 'manual' ? 'bg-blue-100 text-blue-900 shadow-sm' : 'text-stone-500 hover:bg-stone-50'}`}
-             >
-                <Edit3 className="w-4 h-4" /> Manual
-             </button>
-          </div>
-        </header>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+      {/* PROPOSAL FORM STEP */}
+      {step === 2 && (
+        <div className="fade-in">
           
-          {/* LEFT: Inputs */}
-          <div className="lg:col-span-7 space-y-8">
-            
-            {/* General Info */}
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-stone-200 space-y-6">
-              <h3 className="text-lg font-bold text-stone-800 border-b pb-2 flex items-center gap-2">
-                <Users className="w-5 h-5 text-bordeaux-600" />
-                {lbl.sectionClient}
-              </h3>
+          <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-4xl font-serif text-stone-900 font-bold dark:text-white flex items-center gap-3">
+                 Nova Proposta
+                 <span className="text-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 px-3 py-1 rounded-full font-sans font-medium border border-stone-200 dark:border-stone-700 flex items-center gap-2">
+                    {companies.find(c => c.id === selectedCompany)?.name}
+                    <button 
+                      onClick={() => setShowTemplateModal(true)}
+                      className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-100 transition-colors"
+                      title="Visualizar template da proposta"
+                    >
+                      <Eye className="w-5 h-5" />
+                    </button>
+                 </span>
+              </h1>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-stone-700 mb-1">{lbl.inputClientName}</label>
-                  <input 
-                    type="text" 
-                    value={input.clientName}
-                    onChange={(e) => handleInputChange('clientName', e.target.value)}
-                    className="w-full rounded-lg border-stone-300 bg-stone-50 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 border text-stone-900"
-                    placeholder="Ex: Gabriel Silva"
-                  />
-                </div>
-
-                <div>
-                   <label className="block text-sm font-medium text-stone-700 mb-1">Data da Proposta</label>
-                   <div className="relative">
-                    <input 
-                      type="date" 
-                      value={input.proposalDate}
-                      onChange={(e) => handleInputChange('proposalDate', e.target.value)}
-                      className="w-full rounded-lg border-stone-300 bg-stone-50 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 pl-10 border text-stone-900"
-                    />
-                    <Calendar className="w-4 h-4 text-stone-400 absolute left-3 top-3" />
-                   </div>
-                </div>
-
-                <div>
-                   <label className="block text-sm font-medium text-stone-700 mb-1">Nº Requerentes</label>
-                   <input 
-                    type="number" 
-                    min="1"
-                    max="40"
-                    value={input.numberOfApplicants}
-                    onChange={(e) => handleInputChange('numberOfApplicants', parseInt(e.target.value) || 1)}
-                    className="w-full rounded-lg border-stone-300 bg-stone-50 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 border text-stone-900"
-                  />
-                </div>
+              <div className="flex items-center gap-4 mt-2">
+                 <p className="text-stone-500 dark:text-stone-400 text-sm">Logado como: <strong className="text-bordeaux-800 dark:text-bordeaux-400">{user?.name}</strong></p>
+                 {/* INDICADOR DE STATUS DA TABELA */}
+                 {configSource === 'db' ? (
+                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-bold border border-green-200 dark:border-green-800" title="Preços carregados do Banco de Dados">
+                     <Wifi className="w-3 h-3" /> Tabela Sincronizada
+                   </span>
+                 ) : (
+                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 text-xs font-bold border border-stone-300 dark:border-stone-700" title="Usando tabela padrão (offline)">
+                     <WifiOff className="w-3 h-3" /> Modo Offline
+                   </span>
+                 )}
               </div>
             </div>
 
-            {/* Docs & Services - NEW GRID */}
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-stone-200 space-y-6">
-              <div className="flex justify-between items-center border-b pb-2">
-                <h3 className="text-lg font-bold text-stone-800 flex items-center gap-2">
-                    <FileText className="w-5 h-5 text-bordeaux-600" />
-                    {lbl.sectionDocs}
+            {/* TOGGLE MODO DE CÁLCULO */}
+            <div className="bg-white dark:bg-stone-800 p-1.5 rounded-[1.5rem] shadow-sm border border-stone-200 dark:border-stone-700 flex items-center">
+               <button
+                  onClick={() => handleInputChange('calculationMode', 'auto')}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-sm font-bold transition-all ${input.calculationMode === 'auto' ? 'bg-bordeaux-100 dark:bg-bordeaux-900/40 text-bordeaux-900 dark:text-bordeaux-400 shadow-sm' : 'text-stone-500 hover:bg-stone-50 dark:hover:bg-stone-700'}`}
+               >
+                  <Calculator className="w-4 h-4" /> Automático
+               </button>
+               <button
+                  onClick={() => handleInputChange('calculationMode', 'manual')}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-sm font-bold transition-all ${input.calculationMode === 'manual' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-900 dark:text-blue-400 shadow-sm' : 'text-stone-500 hover:bg-stone-50 dark:hover:bg-stone-700'}`}
+               >
+                  <Edit3 className="w-4 h-4" /> Manual
+               </button>
+            </div>
+          </header>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            
+            {/* LEFT: Inputs */}
+            <div className="lg:col-span-7 space-y-8">
+              
+              {/* General Info */}
+              <div className="bg-white dark:bg-stone-800 p-8 rounded-[2rem] shadow-sm border border-stone-100 dark:border-stone-700 space-y-6">
+                <h3 className="text-xl font-bold text-stone-800 dark:text-white border-b border-stone-100 dark:border-stone-700 pb-4 flex items-center gap-2">
+                  <Users className="w-6 h-6 text-bordeaux-600" />
+                  {lbl.sectionClient}
                 </h3>
-                {input.calculationMode === 'manual' && (
-                    <span className="text-xs bg-green-50 text-green-700 px-2 py-1 rounded border border-green-100 font-semibold">
-                        Soma automática também no modo manual
-                    </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-6">
-                {renderQtyInput('qtyItalianBirth', 'Nascita (Nascimento Italiano)', config.priceItalianBirth, <FileCheck className="w-4 h-4"/>)}
-                {renderQtyInput('qtyItalianMarriage', 'Certidão de Casamento Italiana', config.priceItalianMarriage, <FileCheck className="w-4 h-4"/>)}
                 
-                {renderQtyInput('qtyBrazilianDocs', 'Certidões Brasileiras (Geral)', config.priceBrazilianDocs, <FileText className="w-4 h-4"/>)}
-                
-                {renderQtyInput('qtyNotaryAct', 'Ata Notarial (Pasta Paterna)', config.priceNotaryAct, <Stamp className="w-4 h-4"/>)}
-                {renderQtyInput('qtyCNN', 'CNN (Certidão Negativa)', config.priceCNN, <FileText className="w-4 h-4"/>)}
-                
-                {renderQtyInput('qtyTranslation', 'Traduções Juramentadas', config.translationPrice, <Globe className="w-4 h-4"/>)}
-                {renderQtyInput('qtyApostille', 'Apostilamentos', config.apostillePrice, <Stamp className="w-4 h-4"/>)}
-
-                {renderQtyInput('qtyShipping', 'DHL (Envio Internacional)', config.shippingPrice, <Truck className="w-4 h-4"/>)}
-                {renderQtyInput('qtyPOA', 'Procurações (Maiores)', config.pricePOA, <FileText className="w-4 h-4"/>)}
-              </div>
-            </div>
-
-            {/* Commercial Conditions */}
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-stone-200 space-y-6">
-              <h3 className="text-lg font-bold text-stone-800 border-b pb-2 flex items-center gap-2">
-                <DollarSign className="w-5 h-5 text-bordeaux-600" />
-                {lbl.sectionCommercial}
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                {/* CONDICIONAL: MODO AUTOMÁTICO vs MANUAL */}
-                {input.calculationMode === 'manual' ? (
-                    <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 md:col-span-2">
-                        <label className="block text-sm font-bold text-blue-900 mb-1">Valor Honorários (Manual)</label>
-                        <div className="relative">
-                            <span className="absolute left-3 top-2.5 text-blue-700 font-bold">R$</span>
-                            <input 
-                            type="number" 
-                            min="0" 
-                            step="100"
-                            value={input.manualCashValue}
-                            onChange={(e) => handleInputChange('manualCashValue', parseFloat(e.target.value) || 0)}
-                            className="w-full pl-10 rounded-lg border-blue-300 bg-white shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2.5 border text-blue-900 font-bold text-lg"
-                            placeholder="0.00"
-                            />
-                        </div>
-                        <p className="text-xs text-blue-600 mt-2">
-                            A este valor serão somadas as taxas de documentos preenchidas acima.
-                        </p>
-                    </div>
-                ) : (
-                    <div>
-                        <label className="block text-sm font-medium text-stone-700 mb-1">{lbl.inputDiscount}</label>
-                        <div className="relative">
-                            <span className="absolute left-3 top-2.5 text-stone-500">R$</span>
-                            <input 
-                            type="number" 
-                            min="0" 
-                            step="100"
-                            value={input.discount}
-                            onChange={(e) => handleInputChange('discount', parseFloat(e.target.value) || 0)}
-                            className="w-full pl-10 rounded-lg border-stone-300 bg-stone-50 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 border text-red-600 font-medium"
-                            />
-                        </div>
-                    </div>
-                )}
-
-                <div className={input.calculationMode === 'manual' ? 'md:col-span-2' : ''}>
-                  <label className="block text-sm font-medium text-stone-700 mb-1">{lbl.inputPaymentLink}</label>
-                  <div className="relative">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">{lbl.inputClientName}</label>
                     <input 
                       type="text" 
-                      value={input.paymentLink}
-                      onChange={(e) => handleInputChange('paymentLink', e.target.value)}
-                      placeholder="https://..."
-                      className="w-full pl-10 rounded-lg border-stone-300 bg-stone-50 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 border text-stone-900"
+                      value={input.clientName}
+                      onChange={(e) => handleInputChange('clientName', e.target.value)}
+                      className="w-full rounded-xl border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-3 border text-stone-900 dark:text-white transition-colors placeholder:text-stone-400 dark:placeholder:text-stone-600"
+                      placeholder="Ex: Gabriel Silva"
                     />
-                    <LinkIcon className="w-4 h-4 text-stone-400 absolute left-3 top-3" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Payment Options (Auto Calculated) */}
-             <div className="bg-white p-6 rounded-xl shadow-sm border border-stone-200 space-y-6">
-              <h3 className="text-lg font-bold text-stone-800 border-b pb-2 flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-bordeaux-600" />
-                Opções de Parcelamento
-              </h3>
-              
-              <div className="space-y-4">
-                
-                {/* 12x - FIXED / MANDATORY */}
-                <div className="flex flex-col gap-3 p-3 border rounded-lg bg-stone-50 border-stone-200">
-                  <div className="flex items-center gap-4">
-                     <div className="flex items-center justify-center w-5 h-5 rounded-full bg-bordeaux-100 text-bordeaux-700">
-                       <CheckCircle className="w-4 h-4" />
-                     </div>
-                    <div className="flex-1">
-                      <label className="font-medium text-stone-900">12x Parcelas (Padrão)</label>
-                      <p className="text-sm font-bold text-bordeaux-800 mt-1">{input.payment12x.value || "Calculando..."}</p>
-                    </div>
                   </div>
 
-                  {/* Always Show Down Payment Input for 12x */}
-                  <div className="ml-9 p-3 bg-white rounded border border-stone-200">
-                      <label className="block text-xs font-semibold uppercase text-stone-500 mb-1">Valor de Entrada (R$)</label>
+                  <div>
+                    <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">Estado (UF)</label>
+                    <select 
+                      value={input.clientState || ''}
+                      onChange={(e) => handleInputChange('clientState', e.target.value)}
+                      className="w-full rounded-xl border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-3 border text-stone-900 dark:text-white transition-colors appearance-none"
+                    >
+                      <option value="">Selecione o Estado</option>
+                      <option value="AC">Acre</option>
+                      <option value="AL">Alagoas</option>
+                      <option value="AP">Amapá</option>
+                      <option value="AM">Amazonas</option>
+                      <option value="BA">Bahia</option>
+                      <option value="CE">Ceará</option>
+                      <option value="DF">Distrito Federal</option>
+                      <option value="ES">Espírito Santo</option>
+                      <option value="GO">Goiás</option>
+                      <option value="MA">Maranhão</option>
+                      <option value="MT">Mato Grosso</option>
+                      <option value="MS">Mato Grosso do Sul</option>
+                      <option value="MG">Minas Gerais</option>
+                      <option value="PA">Pará</option>
+                      <option value="PB">Paraíba</option>
+                      <option value="PR">Paraná</option>
+                      <option value="PE">Pernambuco</option>
+                      <option value="PI">Piauí</option>
+                      <option value="RJ">Rio de Janeiro</option>
+                      <option value="RN">Rio Grande do Norte</option>
+                      <option value="RS">Rio Grande do Sul</option>
+                      <option value="RO">Rondônia</option>
+                      <option value="RR">Roraima</option>
+                      <option value="SC">Santa Catarina</option>
+                      <option value="SP">São Paulo</option>
+                      <option value="SE">Sergipe</option>
+                      <option value="TO">Tocantins</option>
+                      <option value="EX">Exterior</option>
+                    </select>
+                  </div>
+
+                  <div>
+                     <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">Data da Proposta</label>
+                     <div className="relative">
                       <input 
-                          type="number" 
-                          value={input.payment12xDownPayment}
-                          onChange={(e) => handleInputChange('payment12xDownPayment', parseFloat(e.target.value) || 0)}
-                          className="w-full rounded-md border-stone-300 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2 border text-sm text-stone-900 bg-stone-50"
-                          placeholder="0,00"
+                        type="date" 
+                        value={input.proposalDate}
+                        onChange={(e) => handleInputChange('proposalDate', e.target.value)}
+                        className="w-full rounded-xl border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-3 pl-11 border text-stone-900 dark:text-white transition-colors"
                       />
-                  </div>
-                </div>
-
-                {/* 24x - Optional */}
-                <div className="flex flex-col gap-3 p-3 border rounded-lg bg-stone-50 border-stone-200">
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center h-5">
-                      <input
-                        id="opt-24x"
-                        type="checkbox"
-                        checked={input.payment24x.active}
-                        onChange={(e) => handlePaymentOptionActive('payment24x', e.target.checked)}
-                        className="w-5 h-5 text-bordeaux-600 border-gray-300 rounded focus:ring-bordeaux-500"
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <label htmlFor="opt-24x" className="font-medium text-stone-900">24x Parcelas (Cartão)</label>
-                      <p className="text-sm font-bold text-bordeaux-800 mt-1">{input.payment24x.value || "Calculando..."}</p>
-                    </div>
+                      <Calendar className="w-5 h-5 text-stone-400 absolute left-3 top-3.5" />
+                     </div>
                   </div>
 
-                  {input.payment24x.active && (
-                    <div className="ml-9 p-3 bg-white rounded border border-stone-200">
-                        <label className="block text-xs font-semibold uppercase text-stone-500 mb-1">Valor de Entrada (R$)</label>
-                        <input 
-                            type="number" 
-                            value={input.payment24xDownPayment}
-                            onChange={(e) => handleInputChange('payment24xDownPayment', parseFloat(e.target.value) || 0)}
-                            className="w-full rounded-md border-stone-300 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2 border text-sm text-stone-900 bg-stone-50"
-                            placeholder="0,00"
-                        />
-                    </div>
-                  )}
-                </div>
-
-                {/* 36x - Optional */}
-                <div className="flex flex-col gap-3 p-3 border rounded-lg bg-stone-50 border-stone-200">
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center h-5">
-                      <input
-                        id="opt-36x"
-                        type="checkbox"
-                        checked={input.payment36x.active}
-                        onChange={(e) => handlePaymentOptionActive('payment36x', e.target.checked)}
-                        className="w-5 h-5 text-bordeaux-600 border-gray-300 rounded focus:ring-bordeaux-500"
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <label htmlFor="opt-36x" className="font-medium text-stone-900">36x Parcelas (Cartão)</label>
-                      <p className="text-sm font-bold text-bordeaux-800 mt-1">{input.payment36x.value || "Calculando..."}</p>
-                    </div>
+                  <div>
+                     <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">Nº Requerentes</label>
+                     <input 
+                      type="number" 
+                      min="1"
+                      max="40"
+                      value={input.numberOfApplicants}
+                      onChange={(e) => handleInputChange('numberOfApplicants', parseInt(e.target.value) || 1)}
+                      className="w-full rounded-xl border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-3 border text-stone-900 dark:text-white transition-colors"
+                    />
                   </div>
-                  
-                  {input.payment36x.active && (
-                    <div className="ml-9 p-3 bg-white rounded border border-stone-200">
-                        <label className="block text-xs font-semibold uppercase text-stone-500 mb-1">Valor de Entrada (R$)</label>
-                        <input 
-                            type="number" 
-                            value={input.payment36xDownPayment}
-                            onChange={(e) => handleInputChange('payment36xDownPayment', parseFloat(e.target.value) || 0)}
-                            className="w-full rounded-md border-stone-300 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2 border text-sm text-stone-900 bg-stone-50"
-                            placeholder="0,00"
-                        />
-                    </div>
-                  )}
                 </div>
               </div>
+
+              {/* Docs & Services - NEW GRID */}
+              <div className="bg-white dark:bg-stone-800 p-8 rounded-[2rem] shadow-sm border border-stone-100 dark:border-stone-700 space-y-6">
+                <div className="flex justify-between items-center border-b border-stone-100 dark:border-stone-700 pb-4">
+                  <h3 className="text-xl font-bold text-stone-800 dark:text-white flex items-center gap-2">
+                      <FileText className="w-6 h-6 text-bordeaux-600" />
+                      {lbl.sectionDocs}
+                  </h3>
+                  {input.calculationMode === 'manual' && (
+                      <span className="text-xs bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-3 py-1.5 rounded-xl font-bold uppercase tracking-wide">
+                          Soma automática ativa
+                      </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+                  {renderQtyInput('qtyItalianBirth', 'Nascita (Nascimento Italiano)', config.priceItalianBirth, <FileCheck className="w-5 h-5"/>)}
+                  {renderQtyInput('qtyItalianMarriage', 'Certidão de Casamento Italiana', config.priceItalianMarriage, <FileCheck className="w-5 h-5"/>)}
+                  
+                  {renderQtyInput('qtyBrazilianDocs', 'Certidões Brasileiras (Geral)', config.priceBrazilianDocs, <FileText className="w-5 h-5"/>)}
+                  
+                  {renderQtyInput('qtyNotaryAct', 'Ata Notarial (Pasta Paterna)', config.priceNotaryAct, <Stamp className="w-5 h-5"/>)}
+                  {renderQtyInput('qtyCNN', 'CNN (Certidão Negativa)', config.priceCNN, <FileText className="w-5 h-5"/>)}
+                  
+                  {renderQtyInput('qtyTranslation', 'Traduções Juramentadas', config.translationPrice, <Globe className="w-5 h-5"/>)}
+                  {renderQtyInput('qtyApostille', 'Apostilamentos', config.apostillePrice, <Stamp className="w-5 h-5"/>)}
+
+                  {renderQtyInput('qtyShipping', 'DHL (Envio Internacional)', config.shippingPrice, <Truck className="w-5 h-5"/>)}
+                  {renderQtyInput('qtyPOA', 'Procurações (Maiores)', config.pricePOA, <FileText className="w-5 h-5"/>)}
+                </div>
+              </div>
+
+              {/* Commercial Conditions */}
+              <div className="bg-white dark:bg-stone-800 p-8 rounded-[2rem] shadow-sm border border-stone-100 dark:border-stone-700 space-y-6">
+                <h3 className="text-xl font-bold text-stone-800 dark:text-white border-b border-stone-100 dark:border-stone-700 pb-4 flex items-center gap-2">
+                  <DollarSign className="w-6 h-6 text-bordeaux-600" />
+                  {lbl.sectionCommercial}
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  
+                  {/* CONDICIONAL: MODO AUTOMÁTICO vs MANUAL */}
+                  {input.calculationMode === 'manual' ? (
+                      <div className="bg-blue-50 dark:bg-blue-900/10 p-6 rounded-2xl border border-blue-100 dark:border-blue-900/30 md:col-span-2">
+                          <label className="block text-sm font-bold text-blue-900 dark:text-blue-400 mb-2">Valor Honorários Base (Manual)</label>
+                          <div className="relative">
+                              <span className="absolute left-4 top-3.5 text-blue-700 dark:text-blue-500 font-bold text-lg">R$</span>
+                              <input 
+                              type="number" 
+                              min="0" 
+                              step="100"
+                              value={input.manualCashValue}
+                              onChange={(e) => handleInputChange('manualCashValue', parseFloat(e.target.value) || 0)}
+                              className="w-full pl-12 rounded-xl border-blue-200 dark:border-blue-800/50 bg-white dark:bg-stone-900 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-3 border text-blue-900 dark:text-white font-bold text-xl transition-colors"
+                              placeholder="0.00"
+                              />
+                          </div>
+                      </div>
+                  ) : (
+                      <div>
+                          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">{lbl.inputDiscount}</label>
+                          <div className="relative">
+                              <span className="absolute left-4 top-3.5 text-stone-500 dark:text-stone-400 font-bold">R$</span>
+                              <input 
+                              type="number" 
+                              min="0" 
+                              step="100"
+                              value={input.discount}
+                              onChange={(e) => handleInputChange('discount', parseFloat(e.target.value) || 0)}
+                              className="w-full pl-11 rounded-xl border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-3 border text-red-600 dark:text-red-400 font-bold transition-colors"
+                              />
+                          </div>
+                      </div>
+                  )}
+
+                  <div className={input.calculationMode === 'manual' ? 'md:col-span-2' : ''}>
+                    <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">{lbl.inputPaymentLink}</label>
+                    <div className="relative">
+                      <input 
+                        type="text" 
+                        value={input.paymentLink}
+                        onChange={(e) => handleInputChange('paymentLink', e.target.value)}
+                        placeholder="https://..."
+                        className="w-full pl-11 rounded-xl border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 shadow-sm focus:border-bordeaux-500 focus:ring-bordeaux-500 p-3 border text-stone-900 dark:text-white transition-colors"
+                      />
+                      <LinkIcon className="w-5 h-5 text-stone-400 absolute left-3 top-3.5" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+               <div className="bg-white dark:bg-stone-800 p-8 rounded-[2rem] shadow-sm border border-stone-100 dark:border-stone-700 space-y-6">
+                <h3 className="text-xl font-bold text-stone-800 dark:text-white border-b border-stone-100 dark:border-stone-700 pb-4 flex items-center gap-2">
+                  <CreditCard className="w-6 h-6 text-bordeaux-600" />
+                  Opções de Parcelamento Adicionais
+                </h3>
+                
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-3 p-4 border rounded-2xl bg-stone-50 dark:bg-stone-900 dark:border-stone-700 border-stone-200 transition-colors">
+                    <div className="flex items-center gap-4">
+                       <div className="flex items-center justify-center w-6 h-6 rounded-full bg-bordeaux-100 dark:bg-bordeaux-900/40 text-bordeaux-700 dark:text-bordeaux-400">
+                         <CheckCircle className="w-4 h-4" />
+                       </div>
+                      <div className="flex-1">
+                        <label className="font-bold text-stone-900 dark:text-white">12x Parcelas (Padrão)</label>
+                        <p className="text-sm font-bold text-bordeaux-700 dark:text-bordeaux-400 mt-1">{input.payment12x.value || "Calculando..."}</p>
+                      </div>
+                    </div>
+
+                    <div className="ml-10 p-4 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700">
+                        <label className="block text-xs font-bold uppercase text-stone-500 dark:text-stone-400 mb-2 tracking-wider">Valor de Entrada (R$)</label>
+                        <input 
+                            type="number" 
+                            value={input.payment12xDownPayment}
+                            onChange={(e) => handleInputChange('payment12xDownPayment', parseFloat(e.target.value) || 0)}
+                            className="w-full rounded-lg border-stone-200 dark:border-stone-700 focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 border text-sm text-stone-900 dark:text-white font-medium bg-stone-50 dark:bg-stone-900 transition-colors"
+                            placeholder="0,00"
+                        />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3 p-4 border rounded-2xl bg-stone-50 dark:bg-stone-900 dark:border-stone-700 border-stone-200 transition-colors hover:border-stone-300 dark:hover:border-stone-600 cursor-pointer" onClick={(e) => {
+                       if((e.target as HTMLElement).tagName !== 'INPUT') handlePaymentOptionActive('payment24x', !input.payment24x.active)
+                  }}>
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center h-5">
+                        <input
+                          id="opt-24x"
+                          type="checkbox"
+                          checked={input.payment24x.active}
+                          onChange={(e) => handlePaymentOptionActive('payment24x', e.target.checked)}
+                          className="w-5 h-5 text-bordeaux-600 border-stone-300 rounded focus:ring-bordeaux-500"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label htmlFor="opt-24x" className="font-bold text-stone-900 dark:text-white cursor-pointer">24x Parcelas (Cartão)</label>
+                        <p className="text-sm font-bold text-bordeaux-700 dark:text-bordeaux-400 mt-1">{input.payment24x.value || "Calculando..."}</p>
+                      </div>
+                    </div>
+
+                    {input.payment24x.active && (
+                      <div className="ml-9 p-4 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700" onClick={(e) => e.stopPropagation()}>
+                          <label className="block text-xs font-bold uppercase text-stone-500 dark:text-stone-400 mb-2 tracking-wider">Valor de Entrada (R$)</label>
+                          <input 
+                              type="number" 
+                              value={input.payment24xDownPayment}
+                              onChange={(e) => handleInputChange('payment24xDownPayment', parseFloat(e.target.value) || 0)}
+                              className="w-full rounded-lg border-stone-200 dark:border-stone-700 focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 border text-sm text-stone-900 dark:text-white font-medium bg-stone-50 dark:bg-stone-900 transition-colors"
+                              placeholder="0,00"
+                          />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-3 p-4 border rounded-2xl bg-stone-50 dark:bg-stone-900 dark:border-stone-700 border-stone-200 transition-colors hover:border-stone-300 dark:hover:border-stone-600 cursor-pointer" onClick={(e) => {
+                       if((e.target as HTMLElement).tagName !== 'INPUT') handlePaymentOptionActive('payment36x', !input.payment36x.active)
+                  }}>
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center h-5">
+                        <input
+                          id="opt-36x"
+                          type="checkbox"
+                          checked={input.payment36x.active}
+                          onChange={(e) => handlePaymentOptionActive('payment36x', e.target.checked)}
+                          className="w-5 h-5 text-bordeaux-600 border-stone-300 rounded focus:ring-bordeaux-500"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label htmlFor="opt-36x" className="font-bold text-stone-900 dark:text-white cursor-pointer">36x Parcelas (Cartão)</label>
+                        <p className="text-sm font-bold text-bordeaux-700 dark:text-bordeaux-400 mt-1">{input.payment36x.value || "Calculando..."}</p>
+                      </div>
+                    </div>
+                    
+                    {input.payment36x.active && (
+                      <div className="ml-9 p-4 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700" onClick={(e) => e.stopPropagation()}>
+                          <label className="block text-xs font-bold uppercase text-stone-500 dark:text-stone-400 mb-2 tracking-wider">Valor de Entrada (R$)</label>
+                          <input 
+                              type="number" 
+                              value={input.payment36xDownPayment}
+                              onChange={(e) => handleInputChange('payment36xDownPayment', parseFloat(e.target.value) || 0)}
+                              className="w-full rounded-lg border-stone-200 dark:border-stone-700 focus:border-bordeaux-500 focus:ring-bordeaux-500 p-2.5 border text-sm text-stone-900 dark:text-white font-medium bg-stone-50 dark:bg-stone-900 transition-colors"
+                              placeholder="0,00"
+                          />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* RIGHT: Preview */}
+            <div className="lg:col-span-5 flex flex-col gap-4">
+               {validationError && (
+                 <div className="bg-red-50 border-l-4 border-red-500 p-4 text-red-700 shadow-sm rounded-r-lg">
+                   <p className="font-medium">{validationError}</p>
+                 </div>
+               )}
+               <div className="sticky top-24">
+                 <PreviewCard 
+                   totals={totals}
+                   numberOfApplicants={input.numberOfApplicants}
+                   onGenerate={handleGenerate}
+                   isGenerating={isGenerating}
+                   selectedInstallments={activeInstallments}
+                 />
+               </div>
             </div>
 
           </div>
-
-          {/* RIGHT: Preview */}
-          <div className="lg:col-span-5">
-             <PreviewCard 
-               totals={totals}
-               numberOfApplicants={input.numberOfApplicants}
-               onGenerate={handleGenerate}
-               isGenerating={isGenerating}
-               selectedInstallments={activeInstallments}
-             />
-          </div>
-
         </div>
+      )}
       </div>
+      
+      {/* VIEW PROPOSAL MODAL */}
+      {showTemplateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 backdrop-blur-md animate-fade-in p-4 overflow-y-auto">
+           <div className="relative w-full max-w-6xl my-auto animate-slide-up-fade">
+             {/* Close button */}
+             <button 
+               onClick={() => setShowTemplateModal(false)}
+               className="absolute -top-12 right-0 md:-right-12 text-white/50 hover:text-white bg-stone-800/20 hover:bg-stone-800/50 rounded-full p-2 backdrop-blur-sm transition-all shadow-xl"
+             >
+               <X className="w-6 h-6" />
+             </button>
+             
+             {/* Content: reuses ProposalPreview */}
+             <div className="h-[85vh] overflow-y-auto bg-stone-50 rounded-[2rem] shadow-2xl">
+               <ProposalPreview 
+                 input={input} 
+                 totals={totals} 
+                 onBack={() => setShowTemplateModal(false)} 
+               />
+             </div>
+           </div>
+        </div>
+      )}
+
     </div>
   );
 };

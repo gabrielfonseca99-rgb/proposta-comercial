@@ -21,16 +21,22 @@ export const userService = {
         return { data: [], error: result.erro };
       }
 
-      const mappedUsers = Array.isArray(result) ? result : [];
+      const mappedUsers = Array.isArray(result) ? result.map(u => {
+        let parsedCompanies = u.companies;
+        if (typeof u.companies === 'string') {
+           try { parsedCompanies = JSON.parse(u.companies); } catch(e) { parsedCompanies = ['cidadania_italiana']; }
+        } else if (!Array.isArray(u.companies) || u.companies.length === 0) {
+           parsedCompanies = ['cidadania_italiana'];
+        }
 
-      // Injeta o usuário temporário na lista para visualização
-      mappedUsers.push({
-        name: 'Desenvolvedor Temporário',
-        email: 'dev@gioppo.com',
-        role: UserRole.DEVELOPER,
-        id: 'dev-temp-id',
-        source: 'hardcoded'
-      });
+        return {
+          ...u,
+          name: u.name || u.nome || u.full_name,
+          role: typeof u.role === 'string' ? u.role.toUpperCase() : u.role,
+          avatarUrl: u.avatarUrl || '',
+          companies: parsedCompanies
+        };
+      }) : [];
 
       return { data: mappedUsers, error: null };
     } catch (e: any) {
@@ -40,19 +46,6 @@ export const userService = {
   },
 
   authenticate: async (email: string, password: string): Promise<{ user: User | null; error: string | null }> => {
-    // Hardcoded temporary user for development
-    if (email === 'dev@gioppo.com' && password === '123456') {
-      return {
-        user: {
-          id: 'dev-temp-id',
-          email: 'dev@gioppo.com',
-          name: 'Desenvolvedor Temporário',
-          role: UserRole.DEVELOPER
-        },
-        error: null
-      };
-    }
-
     try {
       const response = await fetch(`${API_URL}/login.php`, {
         method: 'POST',
@@ -72,12 +65,21 @@ export const userService = {
          return { user: null, error: data.erro };
       }
 
+      let parsedCompanies = data.companies;
+      if (typeof data.companies === 'string') {
+          try { parsedCompanies = JSON.parse(data.companies); } catch(e) { parsedCompanies = ['cidadania_italiana']; }
+      } else if (!Array.isArray(data.companies) || data.companies.length === 0) {
+          parsedCompanies = ['cidadania_italiana'];
+      }
+
       return { 
         user: {
           id: data.id,
           email: data.email,
           name: data.name || data.full_name,
-          role: data.role
+          role: typeof data.role === 'string' ? data.role.toUpperCase() : data.role,
+          avatarUrl: data.avatarUrl || '',
+          companies: parsedCompanies
         }, 
         error: null 
       };
@@ -86,13 +88,39 @@ export const userService = {
     }
   },
 
+  requestPasswordReset: async (email: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      const response = await fetch(`${API_URL}/recuperar_senha.php`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const text = await response.text();
+      let data;
+      try {
+        data = text ? JSON.parse(text) : {};
+        if (data.erro) {
+            return { success: false, message: data.erro };
+        }
+        return { success: true, message: 'Se o email estiver cadastrado, um link foi enviado.' };
+      } catch (e) {
+        console.error("Resposta não-JSON em recuperar_senha:", text);
+        return { success: false, message: "Resposta não-JSON do servidor." };
+      }
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  },
+
   create: async (user: any): Promise<{ success: boolean; message: string }> => {
     try {
       const response = await fetch(`${API_URL}/criar_usuario.php`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        // Pass complete user info including new fields
         body: JSON.stringify(user)
       });
+
       const text = await response.text();
       let data;
       try {
@@ -112,10 +140,6 @@ export const userService = {
   },
 
   updateRole: async (email: string, newRole: UserRole): Promise<{ success: boolean; message: string }> => {
-    if (email === 'dev@gioppo.com') {
-      return { success: false, message: 'Não é possível alterar a função do usuário temporário.' };
-    }
-    
     try {
       const response = await fetch(`${API_URL}/atualizar_perfil.php`, {
         method: 'POST',
@@ -141,10 +165,6 @@ export const userService = {
   },
 
   delete: async (email: string): Promise<{ success: boolean; message: string }> => {
-    if (email === 'dev@gioppo.com') {
-      return { success: false, message: 'Não é possível remover o usuário temporário.' };
-    }
-    
     try {
       const response = await fetch(`${API_URL}/deletar_usuario.php`, {
          method: 'POST',
