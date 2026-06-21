@@ -52,7 +52,7 @@ const App: React.FC = () => {
         <Route path="/director" element={<ProtectedRoute user={user} allowedRoles={['DIRETOR' as any]}><DirectorDashboard user={user!} /></ProtectedRoute>} />
         
         <Route path="/admin" element={<ProtectedRoute user={user} allowedRoles={[UserRole.ADMIN, UserRole.DEVELOPER]}><AdminDashboard user={user!} /></ProtectedRoute>} />
-        <Route path="/admin/dashboard" element={<ProtectedRoute user={user} allowedRoles={[UserRole.ADMIN, UserRole.DEVELOPER]}><AdminHome /></ProtectedRoute>} />
+        <Route path="/admin/dashboard" element={<ProtectedRoute user={user} allowedRoles={[UserRole.ADMIN, UserRole.DEVELOPER]}><AdminHome user={user!} /></ProtectedRoute>} />
         <Route path="/admin/users" element={<ProtectedRoute user={user} allowedRoles={[UserRole.ADMIN, UserRole.DEVELOPER, 'DIRETOR' as any]}><UserManagement currentUser={user!} /></ProtectedRoute>} />
         <Route path="/admin/slides" element={<ProtectedRoute user={user} allowedRoles={[UserRole.ADMIN, UserRole.DEVELOPER]}><SlidesManager /></ProtectedRoute>} />
         

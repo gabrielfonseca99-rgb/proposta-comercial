@@ -51,17 +51,28 @@ const DirectorDashboard: React.FC<DirectorDashboardProps> = ({ user }) => {
   const chartData = useMemo(() => {
     const months = new Map<string, any>();
     proposals.forEach(p => {
-      let dateString = p.created_at || '';
-      if (dateString) {
-          const datePart = dateString.split(/[\sT]/)[0];
-          const parts = datePart.split('-');
-          if (parts.length >= 3) {
-             const m = `${parts[1]}/${parts[0].substring(2)}`;
-             if (!months.has(m)) months.set(m, { name: m, 'Cidadania Italiana': 0, 'Cidadania Portuguesa': 0 });
-             const obj = months.get(m);
-             obj['Cidadania Italiana'] += Number(p.total_value || 0);
-             months.set(m, obj);
-          }
+      let dateString = p.created_at || p.input_data?.proposalDate || '';
+      if (!dateString) return;
+
+      let monthStr = "";
+      try {
+        const d = new Date(dateString.replace(' ', 'T'));
+        if (!isNaN(d.getTime())) {
+           monthStr = `${(d.getMonth()+1).toString().padStart(2, '0')}/${d.getFullYear().toString().substring(2)}`;
+        }
+      } catch(e) {
+      }
+
+      if (monthStr) {
+         if (!months.has(monthStr)) months.set(monthStr, { name: monthStr, 'Cidadania Italiana': 0, 'Cidadania Portuguesa': 0 });
+         const obj = months.get(monthStr);
+         const isPortugal = p.input_data?.companyContext === 'portugal' || p.input_data?.companyContext === 'cidadania_portuguesa';
+         if (isPortugal) {
+           obj['Cidadania Portuguesa'] += Number(p.total_value || 0);
+         } else {
+           obj['Cidadania Italiana'] += Number(p.total_value || 0);
+         }
+         months.set(monthStr, obj);
       }
     });
 
@@ -127,12 +138,12 @@ const DirectorDashboard: React.FC<DirectorDashboardProps> = ({ user }) => {
                         <AreaChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                             <defs>
                               <linearGradient id="colorIt" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#991b1b" stopOpacity={0.3}/>
-                                <stop offset="95%" stopColor="#991b1b" stopOpacity={0}/>
+                                <stop offset="5%" stopColor="#059669" stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor="#059669" stopOpacity={0}/>
                               </linearGradient>
                               <linearGradient id="colorPt" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#047857" stopOpacity={0.3}/>
-                                <stop offset="95%" stopColor="#047857" stopOpacity={0}/>
+                                <stop offset="5%" stopColor="#dc2626" stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor="#dc2626" stopOpacity={0}/>
                               </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#374151" opacity={0.1} />
@@ -146,8 +157,8 @@ const DirectorDashboard: React.FC<DirectorDashboardProps> = ({ user }) => {
                                 formatter={(value: number) => formatCurrency(value)}
                             />
                             <Legend />
-                            <Area type="monotone" dataKey="Cidadania Italiana" stroke="#991b1b" fill="url(#colorIt)" fillOpacity={1} strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                            <Area type="monotone" dataKey="Cidadania Portuguesa" stroke="#047857" fill="url(#colorPt)" fillOpacity={1} strokeWidth={3} dot={{ r: 4 }} />
+                            <Area type="monotone" dataKey="Cidadania Italiana" stroke="#059669" fill="url(#colorIt)" fillOpacity={1} strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                            <Area type="monotone" dataKey="Cidadania Portuguesa" stroke="#dc2626" fill="url(#colorPt)" fillOpacity={1} strokeWidth={3} dot={{ r: 4 }} />
                         </AreaChart>
                     </ResponsiveContainer>
                 </div>

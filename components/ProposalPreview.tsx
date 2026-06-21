@@ -36,7 +36,7 @@ const ProposalPreview: React.FC<ProposalPreviewProps> = ({ input, totals, onBack
       // Using companyContext from input if available, else fallback to search param or 'italia'
       const searchComp = new URLSearchParams(window.location.search).get('company');
       const comp = (input.companyContext as CompanyContext) || (searchComp as CompanyContext) || 'italia';
-      let companySlides = loadedSlides.filter(s => s.company === comp).sort((a,b) => a.order - b.order);
+      let companySlides = (Array.isArray(loadedSlides) ? loadedSlides : []).filter((s:any) => s.company === comp).sort((a:any,b:any) => a.order - b.order);
       
       const hasCapa = companySlides.some(s => s.type === 'fixed_capa');
       const hasResumo = companySlides.some(s => s.type === 'fixed_resumo');

@@ -208,6 +208,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ user, onLogout, children }
           </div>
 
           <div className="flex items-center gap-6">
+            
             <button 
               onClick={() => setIsDarkMode(!isDarkMode)}
               className="text-stone-400 hover:text-stone-600 transition-colors dark:hover:text-stone-200"

@@ -33,7 +33,7 @@ export const userService = {
           ...u,
           name: u.name || u.nome || u.full_name,
           role: typeof u.role === 'string' ? u.role.toUpperCase() : u.role,
-          avatarUrl: u.avatarUrl || '',
+          avatarUrl: u.avatar_url || u.avatarUrl || '',
           companies: parsedCompanies
         };
       }) : [];
@@ -78,7 +78,7 @@ export const userService = {
           email: data.email,
           name: data.name || data.full_name,
           role: typeof data.role === 'string' ? data.role.toUpperCase() : data.role,
-          avatarUrl: data.avatarUrl || '',
+          avatarUrl: data.avatar_url || data.avatarUrl || '',
           companies: parsedCompanies
         }, 
         error: null 

@@ -257,30 +257,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold text-stone-700 dark:text-stone-300 mb-2">Empresas do Grupo</label>
-                  <div className="flex flex-wrap gap-4">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.companies.includes('italia')}
-                        onChange={() => toggleCompany('italia')}
-                        className="w-4 h-4 text-bordeaux-600 rounded border-stone-300 focus:ring-bordeaux-500"
-                      />
-                      <span className="text-sm font-medium text-stone-700 dark:text-stone-300">Itália</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={formData.companies.includes('portugal')}
-                        onChange={() => toggleCompany('portugal')}
-                        className="w-4 h-4 text-bordeaux-600 rounded border-stone-300 focus:ring-bordeaux-500"
-                      />
-                      <span className="text-sm font-medium text-stone-700 dark:text-stone-300">Portugal</span>
-                    </label>
-                  </div>
-                </div>
-
-                <div>
                   <label className="block text-sm font-bold text-stone-700 dark:text-stone-300">Função</label>
                   <select
                     value={formData.role}

@@ -120,7 +120,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user }) => {
             </h1>
             <p className="mt-2 text-stone-600 dark:text-stone-400 flex items-center gap-2 font-medium">
                <Database className="w-4 h-4"/>
-               As configurações abaixo são específicas por empresa.
+               Ajuste valores base e honorários para {companies.find(c => c.context === selectedContext)?.name}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
@@ -244,13 +244,13 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user }) => {
               </h2>
             </div>
             <div className="p-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-               {renderPriceInput('Nascita (Certidão Nascimento Italiana)', 'priceItalianBirth')}
-               {renderPriceInput('Certidão de Casamento Italiana', 'priceItalianMarriage')}
+               {renderPriceInput(selectedContext === 'italia' ? 'Nascita (Certidão Nascimento Italiana)' : 'Assento de Nascimento (PT)', 'priceItalianBirth')}
+               {renderPriceInput(selectedContext === 'italia' ? 'Certidão de Casamento Italiana' : 'Assento de Casamento (PT)', 'priceItalianMarriage')}
                
                {renderPriceInput('Certidões Brasileiras (Geral)', 'priceBrazilianDocs')}
                
-               {renderPriceInput('Ata Notarial (Pasta Paterna)', 'priceNotaryAct')}
-               {renderPriceInput('CNN (Certidão Negativa)', 'priceCNN')}
+               {renderPriceInput(selectedContext === 'italia' ? 'Ata Notarial (Pasta Paterna)' : 'Ata Notarial / Processos', 'priceNotaryAct')}
+               {renderPriceInput(selectedContext === 'italia' ? 'CNN (Certidão Negativa)' : 'Outras Certidões Específicas', 'priceCNN')}
                
                {renderPriceInput('Tradução Juramentada', 'translationPrice')}
                {renderPriceInput('Apostilamento', 'apostillePrice')}

@@ -30,7 +30,8 @@ export const getSlidesData = async (): Promise<CustomSlide[]> => {
     const text = await response.text();
     if (text) {
         try {
-            return JSON.parse(text);
+            const parsed = JSON.parse(text);
+            return Array.isArray(parsed) ? parsed : [];
         } catch (e) {
             console.error('Falha ao processar JSON dos slides:', e);
             return [];

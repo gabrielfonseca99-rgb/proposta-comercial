@@ -426,22 +426,32 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
         <div className="fade-in">
           
           <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-4xl font-serif text-stone-900 font-bold dark:text-white flex items-center gap-3">
-                 Nova Proposta
-                 <span className="text-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 px-3 py-1 rounded-full font-sans font-medium border border-stone-200 dark:border-stone-700 flex items-center gap-2">
-                    {companies.find(c => c.id === selectedCompany)?.name}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center gap-4 flex-wrap">
+                <h1 className="text-4xl font-serif text-stone-900 font-bold dark:text-white">
+                   Nova Proposta
+                </h1>
+                
+                {/* Company Selector Buttons */}
+                <div className="flex bg-stone-100 dark:bg-stone-800 p-1.5 rounded-2xl border border-stone-200 dark:border-stone-700">
+                  {companies.filter(c => !user?.companies || user.companies.includes(c.id === 'cidadania_italiana' ? 'italia' : 'portugal')).map(comp => (
                     <button 
-                      onClick={() => setShowTemplateModal(true)}
-                      className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-100 transition-colors"
-                      title="Visualizar template da proposta"
+                      key={comp.id}
+                      onClick={() => setSelectedCompany(comp.id)}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                        selectedCompany === comp.id 
+                          ? 'bg-white dark:bg-stone-700 text-bordeaux-800 dark:text-bordeaux-400 shadow-sm border border-stone-200 dark:border-stone-600' 
+                          : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'
+                      }`}
                     >
-                      <Eye className="w-5 h-5" />
+                      <span className="text-lg">{comp.icon}</span>
+                      {comp.name}
                     </button>
-                 </span>
-              </h1>
+                  ))}
+                </div>
+              </div>
               
-              <div className="flex items-center gap-4 mt-2">
+              <div className="flex items-center gap-4">
                  <p className="text-stone-500 dark:text-stone-400 text-sm">Logado como: <strong className="text-bordeaux-800 dark:text-bordeaux-400">{user?.name}</strong></p>
                  {/* INDICADOR DE STATUS DA TABELA */}
                  {configSource === 'db' ? (
@@ -456,20 +466,20 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
               </div>
             </div>
 
-            {/* TOGGLE MODO DE CÁLCULO */}
-            <div className="bg-white dark:bg-stone-800 p-1.5 rounded-[1.5rem] shadow-sm border border-stone-200 dark:border-stone-700 flex items-center">
+            {/* TOGGLE MODO DE CÁLCULO (Discreto) */}
+            <div className="flex items-center gap-3 bg-stone-50 dark:bg-stone-800 p-2 rounded-2xl border border-stone-200 dark:border-stone-700" title={input.calculationMode === 'auto' ? "Cálculo Automático (Honorários baseados na tabela)" : "Cálculo Manual (Você define os honorários e valor total)"}>
+               <span className={`text-xs font-bold ${input.calculationMode === 'auto' ? 'text-stone-800 dark:text-stone-200' : 'text-stone-400 dark:text-stone-500'}`}>
+                 <Calculator className="w-4 h-4" />
+               </span>
                <button
-                  onClick={() => handleInputChange('calculationMode', 'auto')}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-sm font-bold transition-all ${input.calculationMode === 'auto' ? 'bg-bordeaux-100 dark:bg-bordeaux-900/40 text-bordeaux-900 dark:text-bordeaux-400 shadow-sm' : 'text-stone-500 hover:bg-stone-50 dark:hover:bg-stone-700'}`}
+                  onClick={() => handleInputChange('calculationMode', input.calculationMode === 'auto' ? 'manual' : 'auto')}
+                  className="w-10 h-6 bg-stone-200 dark:bg-stone-700 rounded-full relative transition-colors focus:outline-none"
                >
-                  <Calculator className="w-4 h-4" /> Automático
+                  <div className={`absolute top-1 w-4 h-4 rounded-full bg-white dark:bg-stone-300 shadow transition-transform ${input.calculationMode === 'manual' ? 'left-5' : 'left-1'}`} />
                </button>
-               <button
-                  onClick={() => handleInputChange('calculationMode', 'manual')}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-sm font-bold transition-all ${input.calculationMode === 'manual' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-900 dark:text-blue-400 shadow-sm' : 'text-stone-500 hover:bg-stone-50 dark:hover:bg-stone-700'}`}
-               >
-                  <Edit3 className="w-4 h-4" /> Manual
-               </button>
+               <span className={`text-xs font-bold ${input.calculationMode === 'manual' ? 'text-stone-800 dark:text-stone-200' : 'text-stone-400 dark:text-stone-500'}`}>
+                 <Edit3 className="w-4 h-4" />
+               </span>
             </div>
           </header>
 
@@ -578,13 +588,13 @@ const ConsultantDashboard: React.FC<ConsultantDashboardProps> = ({ user }) => {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
-                  {renderQtyInput('qtyItalianBirth', 'Nascita (Nascimento Italiano)', config.priceItalianBirth, <FileCheck className="w-5 h-5"/>)}
-                  {renderQtyInput('qtyItalianMarriage', 'Certidão de Casamento Italiana', config.priceItalianMarriage, <FileCheck className="w-5 h-5"/>)}
+                  {renderQtyInput('qtyItalianBirth', selectedCompany === 'cidadania_italiana' ? 'Nascita (Nascimento Italiano)' : 'Assento de Nascimento (PT)', config.priceItalianBirth, <FileCheck className="w-5 h-5"/>)}
+                  {renderQtyInput('qtyItalianMarriage', selectedCompany === 'cidadania_italiana' ? 'Certidão de Casamento Italiana' : 'Assento de Casamento (PT)', config.priceItalianMarriage, <FileCheck className="w-5 h-5"/>)}
                   
                   {renderQtyInput('qtyBrazilianDocs', 'Certidões Brasileiras (Geral)', config.priceBrazilianDocs, <FileText className="w-5 h-5"/>)}
                   
-                  {renderQtyInput('qtyNotaryAct', 'Ata Notarial (Pasta Paterna)', config.priceNotaryAct, <Stamp className="w-5 h-5"/>)}
-                  {renderQtyInput('qtyCNN', 'CNN (Certidão Negativa)', config.priceCNN, <FileText className="w-5 h-5"/>)}
+                  {renderQtyInput('qtyNotaryAct', selectedCompany === 'cidadania_italiana' ? 'Ata Notarial (Pasta Paterna)' : 'Ata Notarial / Processos', config.priceNotaryAct, <Stamp className="w-5 h-5"/>)}
+                  {renderQtyInput('qtyCNN', selectedCompany === 'cidadania_italiana' ? 'CNN (Certidão Negativa)' : 'Outras Certidões', config.priceCNN, <FileText className="w-5 h-5"/>)}
                   
                   {renderQtyInput('qtyTranslation', 'Traduções Juramentadas', config.translationPrice, <Globe className="w-5 h-5"/>)}
                   {renderQtyInput('qtyApostille', 'Apostilamentos', config.apostillePrice, <Stamp className="w-5 h-5"/>)}

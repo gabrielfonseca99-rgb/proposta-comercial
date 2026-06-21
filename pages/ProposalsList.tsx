@@ -9,9 +9,11 @@ import ProposalPreview from '../components/ProposalPreview';
 interface ProposalsListProps {
   user: User;
   layout?: 'page' | 'embedded';
+  startDate?: string;
+  endDate?: string;
 }
 
-const ProposalsList: React.FC<ProposalsListProps> = ({ user, layout = 'page' }) => {
+const ProposalsList: React.FC<ProposalsListProps> = ({ user, layout = 'page', startDate, endDate }) => {
   const [proposals, setProposals] = useState<SavedProposal[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewingProposal, setViewingProposal] = useState<SavedProposal | null>(null);
@@ -99,6 +101,18 @@ const ProposalsList: React.FC<ProposalsListProps> = ({ user, layout = 'page' }) 
     // Se isConsultant for true, consultantFilter estará vazio ou oculto, então ignora.
     const matchesConsultant = consultantFilter === '' || p.consultant_email === consultantFilter;
 
+    // 3. Filtro por data do dashboard (opcional se fornecido externamente)
+    if (startDate && endDate) {
+      const dateStr = p.created_at || p.input_data?.proposalDate;
+      if (!dateStr) {
+        return false;
+      }
+      const d = dateStr.split(' ')[0].split('T')[0];
+      if (d < startDate || d > endDate) {
+        return false;
+      }
+    }
+
     return matchesSearch && matchesConsultant;
   });
 
@@ -181,16 +195,16 @@ const ProposalsList: React.FC<ProposalsListProps> = ({ user, layout = 'page' }) 
 
         {/* Table */}
         <div className="bg-white dark:bg-stone-800 shadow-sm rounded-[2rem] overflow-hidden border border-stone-100 dark:border-stone-700 pb-2">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-auto max-h-[380px] custom-scrollbar">
             <table className="min-w-full divide-y divide-stone-100 dark:divide-stone-700">
-              <thead className="bg-stone-50/50 dark:bg-stone-900/50">
+              <thead className="bg-stone-50/50 dark:bg-stone-900/50 sticky top-0 z-10">
                 <tr>
-                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">ID</th>
-                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Nome da Proposta</th>
-                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Data Criação</th>
-                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Consultor</th>
-                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Valor Total</th>
-                  <th className="px-8 py-5 text-right text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Ações</th>
+                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider backdrop-blur-md bg-stone-50/90 dark:bg-stone-900/90">ID</th>
+                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider backdrop-blur-md bg-stone-50/90 dark:bg-stone-900/90">Nome da Proposta</th>
+                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider backdrop-blur-md bg-stone-50/90 dark:bg-stone-900/90">Data Criação</th>
+                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider backdrop-blur-md bg-stone-50/90 dark:bg-stone-900/90">Consultor</th>
+                  <th className="px-8 py-5 text-left text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider backdrop-blur-md bg-stone-50/90 dark:bg-stone-900/90">Valor Total</th>
+                  <th className="px-8 py-5 text-right text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider backdrop-blur-md bg-stone-50/90 dark:bg-stone-900/90">Ações</th>
                 </tr>
               </thead>
               <tbody className="bg-white dark:bg-stone-800 divide-y divide-stone-100 dark:divide-stone-700/50">

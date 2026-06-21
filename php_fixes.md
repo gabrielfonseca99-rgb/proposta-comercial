@@ -86,14 +86,15 @@ $name = $data->name ?? '';
 $password = password_hash($data->password, PASSWORD_DEFAULT);
 $role = $data->role ?? 'CONSULTANT';
 $avatarUrl = $data->avatarUrl ?? '';
-$companies = isset($data->companies) ? json_encode($data->companies) : '["cidadania_italiana"]';
 
 try {
-    $stmt = $pdo->prepare("INSERT INTO profiles (email, password, name, role, avatar_url, companies) VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->execute([$email, $password, $name, $role, $avatarUrl, $companies]);
+    // 💡 INCLUINDO avatar_url APÓS CRIAR A COLUNA NO BANCO
+    $stmt = $pdo->prepare("INSERT INTO profiles (id, email, password, full_name, role, avatar_url) VALUES (UUID(), ?, ?, ?, ?, ?)");
+    $stmt->execute([$email, $password, $name, $role, $avatarUrl]);
+    
     echo json_encode(["success" => true, "message" => "Usuário criado com sucesso na tabela profiles"]);
 } catch (PDOException $e) {
-    if ($e->getCode() == 23000) { // Constraint violation (duplicate entry)
+    if ($e->getCode() == 23000) { // Duplicado exato (como mesmo e-mail)
         echo json_encode(["erro" => "Este email já está cadastrado"]);
     } else {
         echo json_encode(["erro" => "Erro ao criar: " . $e->getMessage()]);
@@ -105,17 +106,19 @@ try {
 ### Caminho: `/api/listar_usuarios.php`
 ```php
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
+header('Access-Control-Allow-Origin: *');
+header('Content-Type: application/json');
 
 require_once 'db.php';
 
 try {
-    $stmt = $pdo->query("SELECT id, email, name, role, avatar_url, companies FROM profiles ORDER BY name ASC");
+    // 💡 INCLUINDO avatar_url E created_at NA BUSCA
+    $stmt = $pdo->query("SELECT id, full_name as name, email, role, avatar_url, created_at FROM profiles ORDER BY created_at DESC");
     $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
     echo json_encode($users);
-} catch (PDOException $e) {
-    echo json_encode(["erro" => "Erro ao buscar usuários: " . $e->getMessage()]);
+} catch (Exception $e) {
+    echo json_encode(['erro' => 'Erro: ' . $e->getMessage()]);
 }
 ?>
 ```
